@@ -66,7 +66,7 @@ npm test
 
 找不到真实 `dsh-tools` 运行时的时候，依赖它的真实编译器/严格输出校验用例会自动跳过，其余单元测试照常执行；在带真实 DSH 运行时的环境里，当前全量 80 项测试通过。
 
-`docs/LESSONS.md` 是继承自上游的历史踩坑记录，仅作归档参考，不代表当前实现结论；现行说明以本 README 与 `docs/ARCHITECTURE.md` 为准。
+现行说明以本 README 与 `docs/ARCHITECTURE.md` 为准。
 
 ## 目录
 
