@@ -104,6 +104,15 @@ test('the old caret-on-0.1 range really does exclude 0.2 — the trap is detecte
   assert.equal(satisfies('0.1.5-rc.2', '^0.1.5-rc.2'), true)
 })
 
+test('fork identity stays aligned across manifest, bundle patch, and client module id', () => {
+  const patchSource = readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8')
+  const clientId = /window\.__ModuleLoader__\.load\(\{\s*id:\s*"([^"]+)"/.exec(clientSource)?.[1]
+  const patchName = /^\s*name:\s*['"]([^'"]+)['"]/m.exec(patchSource)?.[1]
+  assert.equal(manifest.name, '@reroll24/dsh-proxy-pro')
+  assert.equal(patchName, manifest.name)
+  assert.equal(clientId, manifest.name)
+})
+
 test('the browser half no longer requires the removed settingsScope service', () => {
   // dsh 0.2 removed ctx.settingsScope; a cordis inject on a missing service
   // keeps the client plugin permanently pending (LESSONS §6/§33).
