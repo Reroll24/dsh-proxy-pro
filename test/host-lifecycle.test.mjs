@@ -34,11 +34,11 @@ function harness(t, overrides = {}, authority = '127.0.0.1:3080') {
     systemPrompt: { section: (section) => { sections.push(section) } },
   }
   t.after(async () => { for (const cleanup of effects.reverse()) await cleanup?.() })
-  async function request(method, path, headers = {}, body = {}) {
+  async function request(method, path, headers = {}, body = {}, peer) {
     const req = { method, url: `/dsh-proxy-pro/api${path}`, headers: { host: authority, ...headers },
       async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify(body)) } }
     const response = { status: 0, body: '', writeHead(code) { this.status = code }, end(text) { this.body = text } }
-    await routes[0].handler(req, response)
+    await routes[0].handler(req, response, peer)
     return response
   }
   return { config, tools, sections, writes, services, request, start: () => apply(ctx, config) }
@@ -149,4 +149,24 @@ test('宿主拒绝或校验异常时，loopback 请求也不能绕过认证读�
   h.services.connection = { requestRejection() { throw Error('宿主校验不可用') } }
   assert.equal((await h.request('POST', '/config', {}, { noProxy: 'unexpected' })).status, 403)
   assert.equal(h.writes.length, 0)
+})
+
+test('DSH 0.3 面板：框架已认证的 peer 直接放行，未带 peer 的调用保持 fail-closed', async (t) => {
+  const h = harness(t, { enabled: false }, 'dsh.example.com:3003')
+  await h.start()
+  // 0.3 的 connection 提供 admit()/fetch 等，但已没有 requestRejection()。
+  h.services.connection = { admit() { return { kind: 'allow' } } }
+  const peer = { principal: { kind: 'owner' } }
+  // Desktop 桥接会剥离 Origin，Host 也可能不是本机地址；框架判定为已认证 peer 后，
+  // 插件不能再被旧围栏二次拒绝，否则 /config 返回 403、头部胶囊永远显示 OFF。
+  assert.equal((await h.request('GET', '/config', {}, {}, peer)).status, 200)
+  const written = await h.request('POST', '/config', {}, { noProxy: '*.internal' }, peer)
+  assert.equal(written.status, 200)
+  assert.equal(h.config.noProxy, '*.internal')
+  assert.equal((await h.request('GET', '/status', {}, {}, peer)).status, 200)
+  // 没有经过框架准入（没有 peer）的直调必须继续拒绝，不能因为缺旧方法就放行。
+  const denied = await h.request('POST', '/config', {}, { noProxy: 'unexpected.example' })
+  assert.equal(denied.status, 403)
+  assert.equal(h.config.noProxy, '*.internal')
+  assert.equal(h.writes.length, 1)
 })
