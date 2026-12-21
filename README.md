@@ -66,6 +66,14 @@ npm test
 
 找不到真实 `dsh-tools` 运行时的时候，依赖它的真实编译器/严格输出校验用例会自动跳过，其余单元测试照常执行；在带真实 DSH 运行时的环境里，当前全量 80 项测试通过。
 
+在装有 DSH Desktop 的 Windows 上，还可以运行真实内核冒烟（隔离进程，不修改当前 profile）：
+
+```powershell
+node scripts/verify-desktop-runtime.mjs "$env:LOCALAPPDATA\Programs\DeepSeek Harness"
+```
+
+该脚本通过真实 `HostConnectionService.admit()` 把已认证的 `peer` 交给面板路由，验证 DSH 0.3 的面板准入，同时覆盖启动首请求经认证代理、回环地址直连、双进程共用代理、关闭一方不影响另一方以及状态脱敏。
+
 现行说明以本 README 与 `docs/ARCHITECTURE.md` 为准。
 
 ## 目录
