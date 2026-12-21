@@ -26,12 +26,14 @@ const { fetch: runtimeFetch } = runtimeRequire('undici')
 const { Context } = runtimeRequire('@deepseek-ai/cordis')
 const { HostConnectionService } = runtimeRequire('@deepseek-ai/dsh-client-connection')
 const admissionContext = new Context()
-admissionContext.provide('webServer', { host: '192.168.51.116', protocol: 'http:' })
+admissionContext.provide('webServer', { host: '192.0.2.10', protocol: 'http:' })
 let authenticated = true
-// 凭据签名验证以固定值代替，准入逻辑使用真实宿主实现。
-const connection = new HostConnectionService(admissionContext, ['dsh.example.com:3003'], {
-  isAuthenticated: () => authenticated, authenticateApi: () => undefined,
+// 凭据签名验证以固定值代替；Host/Origin 围栏与 admit() 准入流程使用真实宿主实现。
+let connection
+admissionContext.provide('connection.authentication', {
+  authenticate: () => authenticated ? { peer: connection.browserPeer } : { rejection: 401 },
 })
+connection = new HostConnectionService(admissionContext, ['dsh.example.com:3003'])
 for (const schema of [schemas.PROXY_SET_PARAMETERS, schemas.PROXY_CONFIG_PARAMETERS, schemas.PROXY_TEST_PARAMETERS]) {
   compiler.parameterSchemaSpecToJsonSchema(schema)
 }
@@ -65,9 +67,17 @@ async function probe() {
 async function probePanel() {
   async function request(headers, expected) {
     let status
-    await routes[0].handler({ method: 'GET', url: '/dsh-proxy-pro/api/config', headers }, {
-      writeHead(code) { status = code }, end() {},
-    })
+    const facts = { method: 'GET', url: '/dsh-proxy-pro/api/config', headers }
+    // 模拟 DSH 0.3 的 WebServer 准入：框架先调 connection.admit()，通过后把
+    // 已认证的 peer 作为第三个参数交给路由 handler；插件不再重复做凭据检查。
+    const admission = connection.admit(facts)
+    if ('rejection' in admission) {
+      status = admission.rejection
+    } else {
+      await routes[0].handler(facts, {
+        writeHead(code) { status = code }, end() {},
+      }, admission.peer)
+    }
     assert.equal(status, expected, JSON.stringify(headers))
   }
   const remote = { host: 'dsh.example.com:3003', origin: 'https://dsh.example.com:3003' }
@@ -79,6 +89,12 @@ async function probePanel() {
   await request(remote, 401)
   await request({ host: 'localhost:3080' }, 401)
   authenticated = true
+  // 没有经过框架准入、也拿不到 peer 的直调仍必须 fail-closed，不能绕过认证。
+  let directStatus
+  await routes[0].handler({ method: 'GET', url: '/dsh-proxy-pro/api/config', headers: remote }, {
+    writeHead(code) { directStatus = code }, end() {},
+  })
+  assert.equal(directStatus, 403)
 }
 process.on('message', async (message) => {
   try {
