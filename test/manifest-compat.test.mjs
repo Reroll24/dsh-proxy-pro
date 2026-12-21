@@ -23,11 +23,10 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
 const clientSource = readFileSync(path.join(root, 'lib', 'client.js'), 'utf8')
 
-/** Runtime generations this plugin supports.
- *  Versioning convention (user decision, 2026-10-08): the plugin's MAJOR
- *  tracks the dsh generation — 1.x serves dsh 0.1.x, 2.x serves dsh 0.2.x —
- *  and the peer ranges claim exactly the generation the code was verified on. */
-const SUPPORTED_RUNTIMES = ['0.2.0-rc.2']
+/** Runtime generations this plugin was verified on.
+ *  The fork keeps upstream's 2.0.4 version and extends its peer ranges from
+ *  the DSH 0.2 line to the DSH 0.3 line as well. */
+const SUPPORTED_RUNTIMES = ['0.2.0-rc.2', '0.3.0-rc.4']
 
 function parse(version) {
   const [core, pre = ''] = String(version).trim().split('-')
