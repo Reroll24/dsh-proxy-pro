@@ -60,11 +60,14 @@ profile 的 `dsh.profile.bundles` 需要包含 `@reroll24/dsh-proxy-pro`，`cord
 # 语法检查
 node --check lib/index.js lib/client.js lib/proxy-core.js
 
-# 测试
+# 基础测试（找不到真实 dsh-tools 时跳过 2 项运行时校验）
 npm test
+
+# 用 DSH Desktop 自带运行时跑完整 80 项
+npm run test:dsh
 ```
 
-找不到真实 `dsh-tools` 运行时的时候，依赖它的真实编译器/严格输出校验用例会自动跳过，其余单元测试照常执行；在带真实 DSH 运行时的环境里，当前全量 80 项测试通过。
+`test:dsh` 默认查找 `%LOCALAPPDATA%\Programs\DeepSeek Harness\DeepSeek Harness.exe`，也可以用 `DSH_DESKTOP_EXE`（或 `DSH_NODE_EXECUTABLE`）与 `DSH_TOOLS_MODULE` 指定路径；它只把 Electron 当作 Node 运行测试，不启动或修改 profile。找不到真实 `dsh-tools` 运行时的时候，`npm test` 会跳过依赖它的真实编译器/严格输出校验用例，其余单元测试照常执行。
 
 在装有 DSH Desktop 的 Windows 上，还可以运行真实内核冒烟（隔离进程，不修改当前 profile）：
 

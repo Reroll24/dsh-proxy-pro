@@ -63,4 +63,4 @@
 | `test/tool-schema.test.mjs` | 工具 Schema 结构及真实 `dsh-tools` 编译器校验 |
 | `test/tool-output.test.mjs` | 四个工具真实返回值通过严格输出校验 |
 
-后两类中依赖真实 DSH `dsh-tools` 的用例在找不到运行时环境时会跳过；在 DSH 0.3.0-rc.4 自带运行时下当前全量 80 项通过。
+后两类中依赖真实 DSH `dsh-tools` 的用例在普通 `npm test` 找不到运行时环境时会跳过。`npm run test:dsh` 通过 `scripts/run-dsh-tests.mjs` 使用 DSH Desktop 自带的 Electron 运行时并指向 app.asar 内的 `dsh-tools`，在 DSH 0.3.0-rc.4 下当前全量 80 项通过。

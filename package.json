@@ -36,7 +36,8 @@
     "url": "https://github.com/Reroll24/dsh-proxy-pro/issues"
   },
   "scripts": {
-    "test": "node --test test/*.mjs"
+    "test": "node --test test/*.mjs",
+    "test:dsh": "node scripts/run-dsh-tests.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.0",
