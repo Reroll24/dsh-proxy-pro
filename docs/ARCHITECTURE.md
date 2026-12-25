@@ -28,7 +28,7 @@
 
 `sync()` 先由 `resolveProxyState(config, systemProxy)` 推导生效状态：`system` 模式读取 Windows `reg.exe` 的 `ProxyEnable` / `ProxyServer` / `ProxyOverride`，`custom` 模式使用用户地址与自己的直连名单。回环地址 `localhost`、`127.0.0.1`、`::1` 始终在 `NO_PROXY` 前部；系统 `ProxyOverride` 只在 `system` 模式并入。
 
-同步以 `effKey`（active / URL / http / https / noProxy / reason）幂等：键未变只刷新快照并发出状态；键变化才移除旧策略并调用 `installProxyFromEnvironment(envLike)`。该调用统一管理进程环境变量（`HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 及小写形式）、全局 undici dispatcher 以及 `dsh-http-proxy` 的模块级策略，因此模型请求、`web_search` / `web_fetch` 与 spawned 工具走同一出口。插件不直接操作 undici。从未启用过的初始 OFF 状态不触碰现有传输。
+同步以 `effKey`（active / URL / http / https / noProxy / reason）幂等：键未变只刷新快照并发出状态；键变化才移除旧策略并调用 `installProxyFromEnvironment(envLike)`。该调用统一管理进程环境变量（`HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY`、`NO_PROXY` 及小写形式）、全局 undici dispatcher 以及 `dsh-http-proxy` 的模块级策略，因此模型请求、`web_search` / `web_fetch` 与 spawned 工具走同一出口。代理策略本身不直接操作 undici；路由诊断使用同一份宿主 undici 副本。从未启用过的初始 OFF 状态不触碰现有传输。
 
 ## 面板 API 与准入
 
@@ -49,7 +49,8 @@
 
 ## 兼容边界
 
-- 包 `peerDependencies` 对 `dsh-http-proxy`、`dsh-settings`、`dsh-system-prompt`、`dsh-tools` 声明 `>=0.2.0-rc.2 <0.4.0-0`；已验证 `0.2.0-rc.2` 与 `0.3.0-rc.4`。`@deepseek-ai/cordis` 为 `^4.0.0`，`@deepseek-ai/schemastery` 为 `^3.18.0`。
+- 包 `peerDependencies` 对 `dsh-http-proxy`、`dsh-settings`、`dsh-system-prompt`、`dsh-tools` 声明 `>=0.2.0-rc.2 <0.4.0-0`；已验证 `0.2.0-rc.2`、`0.3.0-rc.4` 与 `0.3.0-rc.5`。`@deepseek-ai/cordis` 为 `^4.0.0`，`@deepseek-ai/schemastery` 为 `^3.18.0`。
+- `undici` 必须声明在 `peerDependencies`（`>=7.0.0 <9.0.0`）：DSH 0.3 的链接插件解析器只把 peer 清单里声明的包路由到宿主安装副本，否则 `import('undici')` 会 `ERR_MODULE_NOT_FOUND`，路由诊断两条强制通道都会报「undici 未能加载」。DSH 0.3.0-rc.5 提供 `undici@8.12.4`，不要使用 profile 里的 `undici@7.30.3`。
 - 客户端清单 `dsh.client.inject` 为 `ui-slots`、`ui-settings`、`ui-conversation` 三个界面模块；浏览器插件自身 `inject` 只要 `slots`。
 - 重命名包时必须同时改 `package.json`、`cordis.patch.yml`、`lib/client.js` 的模块 id，以及 profile 里的依赖名与插件行 `name`；行 id 与配置保持不变。
 
@@ -63,4 +64,4 @@
 | `test/tool-schema.test.mjs` | 工具 Schema 结构及真实 `dsh-tools` 编译器校验 |
 | `test/tool-output.test.mjs` | 四个工具真实返回值通过严格输出校验 |
 
-后两类中依赖真实 DSH `dsh-tools` 的用例在普通 `npm test` 找不到运行时环境时会跳过。`npm run test:dsh` 通过 `scripts/run-dsh-tests.mjs` 使用 DSH Desktop 自带的 Electron 运行时并指向 app.asar 内的 `dsh-tools`，在 DSH 0.3.0-rc.4 下当前全量 80 项通过。
+后两类中依赖真实 DSH `dsh-tools` 的用例在普通 `npm test` 找不到运行时环境时会跳过。`npm run test:dsh` 通过 `scripts/run-dsh-tests.mjs` 使用 DSH Desktop 自带的 Electron 运行时并指向 app.asar 内的 `dsh-tools`，在 DSH 0.3.0-rc.5 下当前全量 81 项通过。
