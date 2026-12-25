@@ -63,7 +63,7 @@ test('四个工具的实际返回值通过 DSH 严格输出校验', { skip: !mod
     ['双通道 DNS 失败', failure('ENOTFOUND'), failure('ENOTFOUND'), 'both-bad'],
   ]) {
     await t.test(label, async () => {
-      Object.assign(probes, { proxy, direct, calls: [] })
+      Object.assign(probes, { proxy, direct, calls: [], cancellations: [] })
       const { value, schema } = await execute('proxy_test', { url: 'https://example.test/check' })
       assert.equal(value.verdict, verdict)
       assert.equal(value.channel, 'dual')
@@ -78,9 +78,80 @@ test('四个工具的实际返回值通过 DSH 严格输出校验', { skip: !mod
       assert.ok(validateJsonSchemaValue(schema, { ...value, directBadge: { tone: 'ok' } }).length > 0)
     })
   }
+  await t.test('HEAD 的 5xx 都会触发 GET 复测', async () => {
+    for (const code of [500, 502, 503, 504, 599]) {
+      Object.assign(probes, { proxy: { HEAD: code, GET: 200 }, direct: 200, calls: [], cancellations: [] })
+      const { value } = await execute('proxy_test', { url: 'https://example.test/check' })
+      assert.equal(value.proxy.ok, true, `HEAD ${code} 后 GET 200 应判为可用`)
+      assert.equal(value.proxy.status, 200)
+      assert.deepEqual(
+        probes.calls.filter((call) => call.channel === 'proxy').map((call) => call.method),
+        ['HEAD', 'GET'],
+      )
+      assert.deepEqual(
+        probes.cancellations.filter((call) => call.channel === 'proxy').map((call) => call.method),
+        ['HEAD', 'GET'],
+      )
+    }
+  })
+  await t.test('HEAD 500 → GET 200：不再把可用站点判死', async () => {
+    Object.assign(probes, {
+      proxy: { HEAD: 500, GET: 200 },
+      direct: failure('ENETUNREACH'),
+      calls: [],
+      cancellations: [],
+    })
+    const { value } = await execute('proxy_test', { url: 'https://example.test/check' })
+    assert.equal(value.verdict, 'proxy-only')
+    assert.equal(value.proxy.ok, true)
+    assert.equal(value.proxy.status, 200)
+    assert.match(value.proxy.note, /HEAD 返回 500，GET 得到 200/)
+    assert.equal(value.proxyBadge.tone, 'ok')
+  })
+  await t.test('HEAD 500 → GET 500：仍然失败，但文案中性且徽章不是“链路正常”', async () => {
+    Object.assign(probes, {
+      proxy: { HEAD: 500, GET: 500 },
+      direct: failure('ENETUNREACH'),
+      calls: [],
+      cancellations: [],
+    })
+    const { value } = await execute('proxy_test', { url: 'https://example.test/check' })
+    assert.equal(value.verdict, 'both-bad')
+    assert.equal(value.proxy.ok, false)
+    assert.equal(value.proxy.status, 500)
+    assert.match(value.proxy.note, /HEAD 与 GET 均返回 500/)
+    assert.doesNotMatch(value.proxy.note, /该路径确实不可用/)
+    assert.match(value.proxyBadge.text, /来源待确认/)
+    assert.equal(value.proxyBadge.tone, 'warn')
+    assert.equal(value.directBadge.tone, 'bad')
+  })
+  await t.test('HEAD 200 不额外发 GET，且仍取消响应体', async () => {
+    Object.assign(probes, { proxy: 200, direct: 200, calls: [], cancellations: [] })
+    const { value } = await execute('proxy_test', { url: 'https://example.test/check' })
+    assert.equal(value.verdict, 'both-ok')
+    assert.deepEqual(
+      probes.calls.filter((call) => call.channel === 'proxy').map((call) => call.method),
+      ['HEAD'],
+    )
+    assert.deepEqual(
+      probes.cancellations.filter((call) => call.channel === 'proxy').map((call) => call.method),
+      ['HEAD'],
+    )
+  })
+  await t.test('HEAD 404 → GET 200 保持原有行为', async () => {
+    Object.assign(probes, { proxy: { HEAD: 404, GET: 200 }, direct: 200, calls: [], cancellations: [] })
+    const { value } = await execute('proxy_test', { url: 'https://example.test/check' })
+    assert.equal(value.proxy.ok, true)
+    assert.equal(value.proxy.status, 200)
+    assert.match(value.proxy.note, /HEAD 返回 404，GET 得到 200/)
+    assert.deepEqual(
+      probes.calls.filter((call) => call.channel === 'proxy').map((call) => call.method),
+      ['HEAD', 'GET'],
+    )
+  })
   await t.test('关闭代理仍返回双通道报告', async () => {
     await execute('proxy_set', { enabled: false })
-    Object.assign(probes, { direct: 200, calls: [] })
+    Object.assign(probes, { direct: 200, calls: [], cancellations: [] })
     const { value } = await execute('proxy_test', { url: 'https://example.test/check' })
     assert.equal(value.proxy.kind, 'bad-proxy')
     assert.equal(value.verdict, 'direct-only')

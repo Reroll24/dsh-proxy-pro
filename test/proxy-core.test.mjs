@@ -343,11 +343,11 @@ test('classifyProbeStatus: 4xx is degraded with a cause and a fix', () => {
   assert.match(classifyProbeStatus(404).short, /404/)
 })
 
-test('headNeedsGetRetry: a HEAD 404 must be retried with GET (网关的 HEAD 陷阱)', () => {
-  for (const code of [404, 405, 501]) {
+test('headNeedsGetRetry: HEAD 404/405 或任一 5xx 都必须 GET 复测', () => {
+  for (const code of [404, 405, 500, 501, 502, 503, 504, 599]) {
     assert.equal(headNeedsGetRetry(code), true, `HEAD ${code} should retry with GET`)
   }
-  for (const code of [200, 204, 301, 401, 403, 407, 429, 500, 502, 503, 504]) {
+  for (const code of [200, 204, 301, 401, 403, 407, 429]) {
     assert.equal(headNeedsGetRetry(code), false, `HEAD ${code} should not retry`)
   }
 })
@@ -358,18 +358,23 @@ test('classifyProbeStatus: a double 404 points at the real endpoint, not the net
   assert.match(v.fix, /端点/)
 })
 
-test('classifyProbeStatus: gateway and server errors are unusable, not "reachable"', () => {
+test('classifyProbeStatus: 5xx 仍是 unusable，但保留状态码差异且不归责', () => {
   for (const code of [500, 502, 503, 504]) {
     const v = classifyProbeStatus(code)
     assert.equal(v.ok, false)
     assert.equal(v.verdict, 'unusable')
     assert.match(v.short, new RegExp(String(code)))
     assert.ok(v.why.length > 0 && v.fix.length > 0)
+    assert.doesNotMatch(`${v.short} ${v.why} ${v.fix}`, /路由没问题|与代理无关|无需改动代理配置/)
   }
   // the regression this classification exists for: 504 used to print as reachable
   const timeout = classifyProbeStatus(504)
   assert.equal(timeout.verdict, 'unusable')
   assert.match(timeout.why, /上游|超时/)
+  assert.match(classifyProbeStatus(500).why, /仅凭状态码无法确定来源/)
+  assert.match(classifyProbeStatus(502).why, /本地代理|目标网关/)
+  assert.match(classifyProbeStatus(503).why, /本地代理/)
+  assert.match(classifyProbeStatus(504).why, /代理到目标/)
 })
 
 test('classifyProbeStatus: 407 is unusable and names the proxy auth wall', () => {
@@ -456,17 +461,40 @@ test('combineDualProbe: both legs fail with connection errors → both-bad, both
   assert.equal(c.verdict, 'both-bad')
   assert.equal(c.proxyBadge.tone, 'bad')
   assert.equal(c.directBadge.tone, 'bad')
-  assert.match(c.fix, /与代理开关无关/)
+  assert.match(c.short, /两条通道均未拿到可用响应/)
+  assert.doesNotMatch(`${c.why} ${c.fix}`, /与代理开关无关/)
+  assert.match(c.fix, /目标|代理/)
 })
 
-test('combineDualProbe: proxy 504 + direct timeout → both-bad 但代理徽章 warn(链路通·网关报错), 不是 red 链路不通', () => {
+test('combineDualProbe: proxy 504 + direct timeout → both-bad，代理徽章 warn 且来源待确认', () => {
   const proxy = classifyProbeStatus(504)
   const direct = { ok: false, verdict: 'unusable', kind: 'unreachable', short: '超时前无应答（ETIMEDOUT）' }
   const c = combineDualProbe(proxy, direct)
   assert.equal(c.verdict, 'both-bad')
   assert.equal(c.proxyBadge.tone, 'warn')
-  assert.match(c.proxyBadge.text, /链路通|网关/)
+  assert.match(c.proxyBadge.text, /已收到 HTTP 应答/)
+  assert.match(c.proxyBadge.text, /504/)
+  assert.match(c.proxyBadge.text, /来源待确认/)
   assert.equal(c.directBadge.tone, 'bad')
+})
+
+test('combineDualProbe: direct OK + proxy 500 → 不直接断言代理被拦', () => {
+  const c = combineDualProbe(classifyProbeStatus(500), classifyProbeStatus(200))
+  assert.equal(c.verdict, 'direct-only')
+  assert.equal(c.proxyBadge.tone, 'warn')
+  assert.match(c.short, /代理通道返回 5xx/)
+  assert.match(c.why, /来源待确认/)
+  assert.match(c.fix, /确认 5xx 来源/)
+  assert.doesNotMatch(c.fix, /加入 NO_PROXY 直连名单即可/)
+})
+
+test('combineDualProbe: proxy 500 + direct 403 → 仍标来源待确认，不归责目标', () => {
+  const c = combineDualProbe(classifyProbeStatus(500), classifyProbeStatus(403))
+  assert.equal(c.verdict, 'direct-only')
+  assert.equal(c.proxyBadge.tone, 'warn')
+  assert.match(c.short, /代理通道返回 5xx/)
+  assert.match(c.why, /来源待确认/)
+  assert.doesNotMatch(c.why, /问题在目标/)
 })
 
 test('combineDualProbe: proxy OK + direct 404 → proxy-only, 直连徽章 warn(链路通·路径不存在)', () => {

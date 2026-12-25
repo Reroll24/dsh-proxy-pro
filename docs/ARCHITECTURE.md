@@ -45,7 +45,7 @@
 
 ## 工具与诊断
 
-`proxy_status`、`proxy_set`、`proxy_test`、`proxy_config` 均注册在宿主 `ctx.tools`，执行前调用幂等 `requestSync()`。诊断区分按当前策略探测与强制代理 / 强制直连探测，`HEAD` 404 可回退 `GET`，并对 407/NTLM、网关错误、DNS/连接失败等给出分类与可行动提示。`dsh-http-proxy` 的策略与探测使用应用内同一份 undici，避免多实例 dispatcher 冲突。
+`proxy_status`、`proxy_set`、`proxy_test`、`proxy_config` 均注册在宿主 `ctx.tools`，执行前调用幂等 `requestSync()`。诊断区分按当前策略探测与强制代理 / 强制直连探测，`HEAD` 返回 404/405 或任一 5xx 时回退 `GET`，以 `GET` 结果为最终判定；每次探测都会取消未读取的响应体。5xx 保留各状态码的常见原因，但不把错误来源归给目标或代理：仅凭状态码时标为「来源待确认」，并对 407/NTLM、网关错误、DNS/连接失败等给出分类与可行动提示。`dsh-http-proxy` 的策略与探测使用应用内同一份 undici，避免多实例 dispatcher 冲突。
 
 ## 兼容边界
 
