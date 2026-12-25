@@ -4,7 +4,7 @@
 
 它是一个 DSH 代理管理器：启用后把运行时出站流量统一路由到 Windows 系统代理或自定义 HTTP 代理，覆盖模型请求、`web_search` / `web_fetch`，以及通过环境变量跟随的子进程；同时提供会话头部一键开关、设置页「代理配置」、按 URL 的路由诊断和四个 agent 工具。
 
-已验证运行时：DSH `0.3.0-rc.4`。本 fork 未发布到 npm；包名与上游不同，适合以源码 `link:` 方式安装与维护。
+已验证运行时：DSH `0.3.0-rc.5`。本 fork 未发布到 npm；包名与上游不同，适合以源码 `link:` 方式安装与维护。
 
 ## 功能
 
@@ -47,7 +47,8 @@ profile 的 `dsh.profile.bundles` 需要包含 `@reroll24/dsh-proxy-pro`，`cord
 
 ## 技术要点
 
-- **单一传输通道**：环境变量、全局 dispatcher 与 `dsh-http-proxy` 策略统一由 `installProxyFromEnvironment()` 安装，插件不直接操作 undici，避免实例错版。
+- **单一传输通道**：环境变量、全局 dispatcher 与 `dsh-http-proxy` 策略统一由 `installProxyFromEnvironment()` 安装，代理策略本身不直接操作 undici；路由诊断使用宿主同一份 undici 副本，避免实例错版。
+- **宿主 undici 通过 peer 依赖获取**：`undici` 声明在 `peerDependencies`（`>=7.0.0 <9.0.0`），DSH 对 `link:` 插件才会把 `import('undici')` 路由到宿主安装的同一份副本（当前已验证 `8.12.4`）。不要另装一份 undici；profile 里的 `undici@7.30.3` 与宿主副本不同，混用会导致 dispatcher 不匹配或诊断通道不可用。
 - **幂等同步**：`sync()` 比较生效状态键，状态未变只刷新快照，不重装 dispatcher；`/status` 拉取会触发一次幂等刷新，`system` 模式另有 30 秒轮询跟随系统代理变化。
 - **DSH 0.3 面板准入**：`webServer` 路由在框架完成鉴权后会传入已认证的 `peer`，插件直接信任该结果；仅在旧版宿主没有 `peer` 时回退到旧的手工围栏。
 - 更详细的模块划分、数据流与 API 边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
@@ -63,7 +64,7 @@ node --check lib/index.js lib/client.js lib/proxy-core.js
 # 基础测试（找不到真实 dsh-tools 时跳过 2 项运行时校验）
 npm test
 
-# 用 DSH Desktop 自带运行时跑完整 80 项
+# 用 DSH Desktop 自带运行时跑完整 81 项
 npm run test:dsh
 ```
 

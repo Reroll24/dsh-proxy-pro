@@ -26,7 +26,7 @@ const clientSource = readFileSync(path.join(root, 'lib', 'client.js'), 'utf8')
 /** Runtime generations this plugin was verified on.
  *  The fork keeps upstream's 2.0.4 version and extends its peer ranges from
  *  the DSH 0.2 line to the DSH 0.3 line as well. */
-const SUPPORTED_RUNTIMES = ['0.2.0-rc.2', '0.3.0-rc.4']
+const SUPPORTED_RUNTIMES = ['0.2.0-rc.2', '0.3.0-rc.4', '0.3.0-rc.5']
 
 function parse(version) {
   const [core, pre = ''] = String(version).trim().split('-')
@@ -95,6 +95,14 @@ test('every @deepseek-ai/dsh* peer range covers the supported runtime generation
         `${name} range "${range}" excludes runtime ${runtime} — dsh-app-boot would skip the whole bundle (LESSONS §33)`
       )
     }
+  }
+})
+
+test('undici is a peer dependency so DSH routes the host copy to linked plugins', () => {
+  const range = manifest.peerDependencies?.undici
+  assert.equal(typeof range, 'string', 'linked plugins only receive installation packages declared in peerDependencies')
+  for (const version of ['7.30.3', '8.12.4']) {
+    assert.ok(satisfies(version, range), `undici range "${range}" must cover the supported API line ${version}`)
   }
 })
 
