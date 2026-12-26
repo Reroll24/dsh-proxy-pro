@@ -1,6 +1,11 @@
 # dsh-proxy-pro
 
-`@reroll24/dsh-proxy-pro` 是 [yanglaofish/dsh-proxy-pro](https://github.com/yanglaofish/dsh-proxy-pro) 2.0.4 的个人维护 fork，面向 DeepSeek Harness（DSH）0.3 线，同时保留 0.2 线的兼容路径。
+> [!IMPORTANT]
+> **本 fork 已冻结，不再新增功能或发版（2026-12-27）。** 上游 [yanglaofish/dsh-proxy-pro](https://github.com/yanglaofish/dsh-proxy-pro) 已恢复维护，DSH 0.3 用户请改用上游 npm 包 `@yanglaofish/dsh-proxy-pro@3`；安装与更新见[上游 README](https://github.com/yanglaofish/dsh-proxy-pro#readme)。上游 3.x 已包含对应的面板鉴权与路由诊断修复，并新增简单规则代理等能力。
+>
+> 现有源码 `link:` 安装仍可继续使用，但不再跟随上游更新；新问题与 PR 请提到[上游 issue](https://github.com/yanglaofish/dsh-proxy-pro/issues)。
+
+`@reroll24/dsh-proxy-pro` 曾是 [yanglaofish/dsh-proxy-pro](https://github.com/yanglaofish/dsh-proxy-pro) 2.0.4 的个人维护 fork，面向 DeepSeek Harness（DSH）0.3 线，同时保留 0.2 线的兼容路径；最后一个版本为 `v2.0.5-reroll24.3`。
 
 它是一个 DSH 代理管理器：启用后把运行时出站流量统一路由到 Windows 系统代理或自定义 HTTP 代理，覆盖模型请求、`web_search` / `web_fetch`，以及通过环境变量跟随的子进程；同时提供会话头部一键开关、设置页「代理配置」、按 URL 的路由诊断和四个 agent 工具。
 
