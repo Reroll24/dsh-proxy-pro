@@ -1,31 +1,46 @@
 # Contributing
 
-本仓库是 `@reroll24/dsh-proxy-pro`，基于上游 `yanglaofish/dsh-proxy-pro` 的公开 fork，采用 GitHub Flow。
+本仓库是上游 [yanglaofish/dsh-proxy-pro](https://github.com/yanglaofish/dsh-proxy-pro) 的公开 fork。`main` 已冻结为 `@reroll24/dsh-proxy-pro` `v2.0.5-reroll24.3` 的历史快照；本仓库现在只用于给上游提交 PR 的中转，新功能和修复请贡献到上游。
 
 ## 开发流程
 
-- `main` 是唯一长期分支，始终保持可运行、可发布。
-- 行为、代理传输、面板准入、配置、测试入口、发布，以及其他需要验证或留痕的改动，从最新 `main` 开短生命周期分支：`fix/...`、`feat/...`、`chore/...`、`docs/...`，完成后开 PR 到 `main`。
-- 纯文档错字、注释或不改变行为的单行杂项可直接提交 `main`；提交前完成隐私扫描与必要检查，如果推送保护拦截，则改走短分支和 PR。
-- 一个 PR 只处理一个关注点；PR 内允许有多个连贯提交，不要求一提交一 PR，也不要把不相关关注点混进同一个 PR。PR 说明改了什么、为什么改、如何验证。
-- 合并前按改动类型验证：
-  - 纯文档：检查链接、拼写、隐私和 diff，不必运行测试；
-  - 代码、配置、行为或测试入口：在仓库根目录运行 `npm run test:dsh` 并确保全部通过；
-  - 面板准入、代理传输或 `scripts/`：再运行：
+1. 更新上游引用，并从最新上游活跃分支开短生命周期分支（不要基于本仓库 `main`）：
 
-    ```powershell
-    node scripts/verify-desktop-runtime.mjs "$env:LOCALAPPDATA\Programs\DeepSeek Harness"
-    ```
+   ```sh
+   git fetch upstream --prune
+   git worktree add <path> -b <type>/<topic> upstream/dsh3.x
+   ```
 
-    并确认输出 `PASS`。
-- PR 合并后删除分支并同步 `main`；发布使用 annotated tag，不移动或删除已发布 tag。
+   若上游以后新开 `dsh4.x` 等活跃分支，以原作者指定的分支为准。分支命名使用 `fix/...`、`feat/...`、`chore/...`、`docs/...`。
+
+2. 在分支/worktree 内修改，按上游的测试入口在 Node.js 24 下验证：
+   - 纯文档：检查链接、拼写、隐私和 diff，不必运行测试；
+   - 代码、配置、行为或测试入口：运行上游测试 `npm test`（`node --test test/*.mjs`）；需要真实 `dsh-tools` 时用 `DSH_TOOLS_MODULE` 指向本机 DSH 安装；
+   - 面板准入、代理传输或 `scripts/`：再运行 `scripts/verify-desktop-runtime.mjs` 并确认 `PASS`。
+
+3. 提交（使用 GitHub noreply 身份）并推送到本 fork，然后向上游开跨仓库 PR：
+
+   ```sh
+   git push -u origin <type>/<topic>
+   gh pr create --repo yanglaofish/dsh-proxy-pro --base dsh3.x --head Reroll24:<type>/<topic>
+   ```
+
+   PR 标题、正文和上游回帖在发布前先让维护者审阅原文。一个 PR 只处理一个关注点，说明改了什么、为什么改、如何验证，并关联上游 issue。
+
+4. 上游合并或关闭后：删除 fork 上的远端分支，移除 worktree 并删除本地分支。
+
+## 关于本仓库的 main
+
+- `main` 已冻结，不再接受新功能或修复，也不再发版或发布 npm；不要对它执行 Sync fork，也不要把上游分支合入 `main`。
+- 如需澄清本仓库角色或修正公告，从 `main` 新建 `docs/...` 分支并在本 fork 开 PR 到 `main`，不要夹带代码改动。
+- 已发布的 tags/releases 保持原样，不移动或删除。
 
 ## 文档与隐私
 
-- 行为、配置、API 或测试入口变化时，在同一个 PR 更新 `README.md` 或 `docs/ARCHITECTURE.md`。
+- 行为、配置、API 或测试入口变化时，在同一个 PR 更新上游对应的 `README.md` 或 docs。
 - 不要提交本机绝对路径、真实用户名、个人邮箱、内网 IP、token 或密码；示例请使用占位符。提交请使用 GitHub noreply 邮箱。
-- 上游 `v2.0.4` 及更早的提交和 tag 不改写；不要 force push 到 `main`。
-- 本 fork 不发布 npm，也不启用上游的发布 workflow。
+- 不要 force push 上游或 `main`；如需重写本 fork 的 PR 分支，使用 `--force-with-lease` 并确保只影响自己未合并的 PR 分支。
+- 本 fork 不启用上游的发布 workflow。
 
 ## 许可
 
